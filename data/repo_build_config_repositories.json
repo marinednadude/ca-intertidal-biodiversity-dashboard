@@ -1,0 +1,90 @@
+{
+  "project_title": "California Intertidal Biodiversity DNA Reference Barcoding Project",
+  "circle_width_km": 50,
+  "repositories": [
+    {
+      "id": "CASD",
+      "short_name": "San Diego (CASD)",
+      "name": "San Diego Bioblitz",
+      "enabled": true,
+      "status": "Completed",
+      "year": 2026,
+      "date_display": "June 18 \u2013 July 3, 2026",
+      "host": "Scripps Institution of Oceanography (UC San Diego)",
+      "region": "La Jolla & San Diego County Coast, CA",
+      "lat": 32.8663,
+      "lon": -117.2546,
+      "color": "#0284c7",
+      "source": {
+        "type": "local",
+        "path": "SanDiego_Specimen Data-06.xlsx",
+        "sheet_name": "Specimen Data",
+        "apply_to_delete_sheet": false
+      }
+    },
+    {
+      "id": "CAHP",
+      "short_name": "Hopkins / Monterey (CAHP)",
+      "name": "Hopkins Marine Station Bioblitz",
+      "enabled": true,
+      "status": "Completed",
+      "year": 2026,
+      "date_display": "December 6 \u2013 12, 2026",
+      "host": "Hopkins Marine Station (Stanford University)",
+      "region": "Pacific Grove & Monterey Bay, CA",
+      "lat": 36.6214,
+      "lon": -121.9042,
+      "color": "#0d9488",
+      "source": {
+        "type": "local",
+        "path": "Hopkins_Specimen Data-01.xlsx",
+        "sheet_name": "Specimen Data",
+        "apply_to_delete_sheet": false
+      }
+    },
+    {
+      "id": "CASB",
+      "short_name": "Santa Barbara (CASB)",
+      "name": "Santa Barbara & Channel Islands Bioblitz",
+      "enabled": false,
+      "status": "Planned 2027",
+      "year": 2027,
+      "date_display": "Spring 2027 (Planned)",
+      "host": "UC Santa Barbara Marine Science Institute",
+      "region": "Santa Barbara Channel Coast, CA",
+      "lat": 34.408,
+      "lon": -119.8435,
+      "color": "#7c3aed",
+      "source": {
+        "type": "github",
+        "repo": "ca-intertidal-dna/santabarbara-bioblitz-2027",
+        "branch": "main",
+        "file_path": "SantaBarbara_Specimen Data-01.xlsx",
+        "sheet_name": "Specimen Data",
+        "apply_to_delete_sheet": true
+      }
+    },
+    {
+      "id": "CABB",
+      "short_name": "Bodega Bay (CABB)",
+      "name": "Bodega Marine Laboratory Bioblitz",
+      "enabled": false,
+      "status": "Planned 2027",
+      "year": 2027,
+      "date_display": "Summer 2027 (Planned)",
+      "host": "UC Davis Bodega Marine Laboratory",
+      "region": "Sonoma Coast & Bodega Head, CA",
+      "lat": 38.3183,
+      "lon": -123.0716,
+      "color": "#ea580c",
+      "source": {
+        "type": "github",
+        "repo": "ca-intertidal-dna/bodega-bioblitz-2027",
+        "branch": "main",
+        "file_path": "Bodega_Specimen Data-01.xlsx",
+        "sheet_name": "Specimen Data",
+        "apply_to_delete_sheet": true
+      }
+    }
+  ]
+}
