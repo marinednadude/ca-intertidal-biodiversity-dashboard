@@ -85,6 +85,26 @@
         "sheet_name": "Specimen Data",
         "apply_to_delete_sheet": true
       }
+    },
+    {
+      "id": "CAEU",
+      "short_name": "Humboldt / Eureka (CAEU)",
+      "name": "Humboldt Bioblitz",
+      "enabled": true,
+      "status": "Completed",
+      "year": 2026,
+      "date_display": "Determined Aug 10 \u2013 16, 2026",
+      "host": "North Coast / Humboldt Intertidal Team (LACM / CAS / Partners)",
+      "region": "Humboldt Bay & North Coast, CA",
+      "lat": 40.7667,
+      "lon": -124.1983,
+      "color": "#7c3aed",
+      "source": {
+        "type": "local",
+        "path": "Humboldt_Specimen Data-02.xlsx",
+        "sheet_name": "Specimen Data",
+        "apply_to_delete_sheet": false
+      }
     }
   ]
 }
