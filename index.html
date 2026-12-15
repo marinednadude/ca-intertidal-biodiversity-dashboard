@@ -986,7 +986,7 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
         return;
       }
       mapInstance = L.map("map", { scrollWheelZoom: true }).setView([35.1, -119.8], 6);
-      const voyager = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      const voyager = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5qej_1_79d79d463928720662c431b2", {
         attribution: "&copy; OpenStreetMap &copy; CARTO",
         maxZoom: 18
       }).addTo(mapInstance);
