@@ -41,6 +41,7 @@ logging.basicConfig(
 logger = logging.getLogger("bioblitz_sync")
 
 COLUMN_ALIASES: Dict[str, List[str]] = {
+    "museum_id": ["Museum ID", "MuseumID", "Accession Number", "Catalog ID"],
     "field_id": ["Field ID", "Specimen ID", "FieldID", "Catalog Number"],
     "scientific_name": [
         "Scientific Name\n(link to WoRMS)",
@@ -467,6 +468,27 @@ def build_dashboard_payload(config_path: Path) -> Dict[str, Any]:
                 occurrence_counter[taxon] = occurrence_counter.get(taxon, 0) + 1
         shared_counts[f"shared_{rank_key}"] = sum(1 for c in occurrence_counter.values() if c >= 2)
 
+    def _clean_cell(val: Any) -> str:
+        if pd.isna(val):
+            return ""
+        s = str(val).strip()
+        return "" if s.lower() == "nan" else s
+
+    specimen_index: List[List[str]] = []
+    available_ranks_set = set()
+    for _, row in combined_df.iterrows():
+        sid = _clean_cell(row.get("_bioblitz_id", ""))
+        mus = _clean_cell(row.get("museum_id", ""))
+        fid = _clean_cell(row.get("field_id", ""))
+        rnk = _clean_cell(row.get("rank", "")) or "Undetermined"
+        sci = _clean_cell(row.get("scientific_name", "")) or _clean_cell(row.get("determination", ""))
+        phy = _clean_cell(row.get("phylum", ""))
+        fam = _clean_cell(row.get("family", ""))
+        gen = _clean_cell(row.get("genus", ""))
+        loc = _clean_cell(row.get("locality", ""))
+        available_ranks_set.add(rnk)
+        specimen_index.append([sid, mus, fid, rnk, sci, phy, fam, gen, loc])
+
     return {
         "project_title": cfg.get("project_title", "California Intertidal Biodiversity DNA Reference Barcoding Project"),
         "generated_at": dt.date.today().isoformat(),
@@ -476,6 +498,8 @@ def build_dashboard_payload(config_path: Path) -> Dict[str, Any]:
         "overlap_summary": shared_counts,
         "combined": combined_rec,
         "bioblitzes": bioblitz_records,
+        "specimen_index": specimen_index,
+        "available_ranks": sorted(available_ranks_set),
         "planned_2027_repositories": planned_repos,
     }
 

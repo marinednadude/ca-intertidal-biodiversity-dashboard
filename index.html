@@ -537,6 +537,32 @@
       color: var(--navy);
       padding: 0.12rem 0.45rem;
       border-radius: 5px;
+      margin: 1px 2px 1px 0;
+    }
+    .museum-chip.field-fallback {
+      background: #f0fdfa;
+      border-color: #99f6e4;
+      color: #0f766e;
+    }
+    .museum-chip.more-toggle {
+      cursor: pointer;
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+      font-family: inherit;
+    }
+    .museum-chip.more-toggle:hover {
+      background: #bae6fd;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #e0f2fe;
+      color: #075985;
+      border: 1px solid #bae6fd;
     }
     .upset-layout {
       display: grid;
@@ -975,6 +1001,7 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
       initMap();
       populateDropdown();
       populateVennSelectors();
+      populateLookupControls();
       syncTaxonomySelectors();
       renderAll();
     }
@@ -1558,6 +1585,350 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
       return site.short_name || site.name || site.id;
     }
 
+
+    /* =========================================================================
+       TAXONOMIC RANK & TAXON LOOKUP ENGINE (Bioblitzes & Museum IDs)
+       specimen_index row schema:
+         [siteId, museumId, fieldId, rank, scientificName, phylum, family, genus, station]
+       ========================================================================= */
+    const expandedLookupRows = new Set();
+
+    function populateLookupControls() {
+      const siteSel = document.getElementById("lookupSiteFilter");
+      const rankSel = document.getElementById("rankFilterSelect");
+      const sites = Array.isArray(DASHBOARD_DATA.bioblitzes) ? DASHBOARD_DATA.bioblitzes : [];
+      const specIdx = Array.isArray(DASHBOARD_DATA.specimen_index) ? DASHBOARD_DATA.specimen_index : [];
+
+      if (siteSel) {
+        const prevVal = siteSel.value || "ALL";
+        siteSel.innerHTML =
+          `<option value="ALL">All Completed Bioblitzes (${sites.length})</option>` +
+          sites.map(s => `<option value="${escHtml(s.id)}">${escHtml(getSiteDisplayLabel(s))}</option>`).join("");
+        siteSel.value = Array.from(siteSel.options).some(o => o.value === prevVal) ? prevVal : "ALL";
+      }
+
+      if (rankSel) {
+        const prevRank = rankSel.value || "Species";
+        const rankCounts = { Species: 0, Genus: 0, Family: 0, Higher: 0, Undetermined: 0 };
+        specIdx.forEach(r => {
+          const rk = r[3] || "Undetermined";
+          rankCounts[rk] = (rankCounts[rk] || 0) + 1;
+        });
+        const orderedRanks = ["Species", "Genus", "Family", "Higher", "Undetermined"];
+        rankSel.innerHTML =
+          `<option value="ALL">All Ranks (${fmt(specIdx.length)} lots)</option>` +
+          orderedRanks.map(rk => `<option value="${escHtml(rk)}">${escHtml(rk)} (${fmt(rankCounts[rk] || 0)} lots)</option>`).join("");
+        rankSel.value = Array.from(rankSel.options).some(o => o.value === prevRank) ? prevRank : "Species";
+      }
+    }
+
+    function quickTaxonLookup(queryText) {
+      const qInput = document.getElementById("taxonQueryInput");
+      const rankSel = document.getElementById("rankFilterSelect");
+      const siteSel = document.getElementById("lookupSiteFilter");
+      if (!qInput) return;
+
+      qInput.value = queryText;
+      if (siteSel) siteSel.value = "ALL";
+
+      // Auto-select the most informative rank filter for the example/query
+      if (rankSel) {
+        const ql = String(queryText || "").trim().toLowerCase();
+        const specIdx = Array.isArray(DASHBOARD_DATA.specimen_index) ? DASHBOARD_DATA.specimen_index : [];
+        const exactRanks = new Set();
+        specIdx.forEach(row => {
+          const sci = String(row[4] || "").toLowerCase();
+          const gen = String(row[7] || "").toLowerCase();
+          const fam = String(row[6] || "").toLowerCase();
+          const phy = String(row[5] || "").toLowerCase();
+          if (sci === ql || gen === ql || fam === ql || phy === ql) {
+            exactRanks.add(row[3] || "Undetermined");
+          }
+        });
+        if (exactRanks.size === 1) {
+          rankSel.value = Array.from(exactRanks)[0];
+        } else {
+          // Spans multiple ranks (e.g., Genus 'Lottia' has both Genus-rank and Species-rank lots)
+          rankSel.value = "ALL";
+        }
+      }
+
+      expandedLookupRows.clear();
+      runRankTaxonSearch();
+    }
+
+    function resetRankSearch() {
+      const qInput = document.getElementById("taxonQueryInput");
+      const rankSel = document.getElementById("rankFilterSelect");
+      const siteSel = document.getElementById("lookupSiteFilter");
+      if (qInput) qInput.value = "";
+      if (rankSel) rankSel.value = "Species";
+      if (siteSel) siteSel.value = "ALL";
+      expandedLookupRows.clear();
+      runRankTaxonSearch();
+    }
+
+    function toggleExpandMuseumChips(groupKeyEnc) {
+      const key = decodeURIComponent(groupKeyEnc);
+      if (expandedLookupRows.has(key)) {
+        expandedLookupRows.delete(key);
+      } else {
+        expandedLookupRows.add(key);
+      }
+      runRankTaxonSearch();
+    }
+
+    function buildFallbackSpecimenIndex() {
+      // Fallback if specimen_index is missing on a custom dataset
+      const rows = [];
+      (DASHBOARD_DATA.bioblitzes || []).forEach(site => {
+        const sid = site.id;
+        let seq = 1;
+        (site.taxonomy_tree || []).forEach(pNode => {
+          const [pName, , famNodes] = pNode;
+          (famNodes || []).forEach(fNode => {
+            const [fName, isTrueFam, , genNodes] = fNode;
+            const cleanFam = isTrueFam === 1 ? fName : "";
+            (genNodes || []).forEach(gNode => {
+              const [gName, gSpec, spNodes] = gNode;
+              let spSum = 0;
+              (spNodes || []).forEach(sNode => {
+                const [sName, sCount] = sNode;
+                spSum += sCount;
+                for (let k = 0; k < sCount; k++) {
+                  rows.push([sid, "", `${sid}-${String(seq++).padStart(4, "0")}`, "Species", sName, pName, cleanFam, gName, ""]);
+                }
+              });
+              const remGen = Math.max(0, gSpec - spSum);
+              for (let k = 0; k < remGen; k++) {
+                rows.push([sid, "", `${sid}-${String(seq++).padStart(4, "0")}`, "Genus", gName, pName, cleanFam, gName, ""]);
+              }
+            });
+          });
+        });
+      });
+      return rows;
+    }
+
+    function runRankTaxonSearch() {
+      const rankSel = document.getElementById("rankFilterSelect");
+      const qInput = document.getElementById("taxonQueryInput");
+      const siteSel = document.getElementById("lookupSiteFilter");
+      const summaryEl = document.getElementById("rankSearchSummary");
+      const pillsEl = document.getElementById("rankSearchSitesPill");
+      const tbody = document.getElementById("rankLookupTbody");
+      if (!rankSel || !qInput || !siteSel || !tbody) return;
+
+      const rankVal = rankSel.value || "ALL";
+      const siteVal = siteSel.value || "ALL";
+      const rawQuery = (qInput.value || "").trim();
+      const qLower = rawQuery.toLowerCase();
+
+      const rawIndex = (Array.isArray(DASHBOARD_DATA.specimen_index) && DASHBOARD_DATA.specimen_index.length > 0)
+        ? DASHBOARD_DATA.specimen_index
+        : buildFallbackSpecimenIndex();
+
+      const siteMetaMap = {};
+      (DASHBOARD_DATA.bioblitzes || []).forEach(b => {
+        siteMetaMap[b.id] = b;
+      });
+
+      const matchingLots = [];
+      const siteLotTotals = {};
+
+      for (let i = 0; i < rawIndex.length; i++) {
+        const row = rawIndex[i];
+        const sid = row[0] || "";
+        const musId = row[1] || "";
+        const fieldId = row[2] || "";
+        const rnk = row[3] || "Undetermined";
+        const sci = row[4] || "";
+        const phy = row[5] || "";
+        const fam = row[6] || "";
+        const gen = row[7] || "";
+        const stn = row[8] || "";
+
+        if (siteVal !== "ALL" && sid !== siteVal) continue;
+        if (rankVal !== "ALL" && rnk !== rankVal) continue;
+
+        if (qLower) {
+          const hit =
+            sci.toLowerCase().includes(qLower) ||
+            musId.toLowerCase().includes(qLower) ||
+            fieldId.toLowerCase().includes(qLower) ||
+            phy.toLowerCase().includes(qLower) ||
+            fam.toLowerCase().includes(qLower) ||
+            gen.toLowerCase().includes(qLower) ||
+            sid.toLowerCase().includes(qLower) ||
+            stn.toLowerCase().includes(qLower);
+          if (!hit) continue;
+        }
+
+        matchingLots.push(row);
+        siteLotTotals[sid] = (siteLotTotals[sid] || 0) + 1;
+      }
+
+      // Group matching lots by (displayTaxonName, rank)
+      const groupsMap = new Map();
+      for (let i = 0; i < matchingLots.length; i++) {
+        const [sid, musId, fieldId, rnk, sci, phy, fam, gen] = matchingLots[i];
+        const taxonLabel = sci || gen || fam || phy || "Undetermined";
+        const gKey = `${taxonLabel}|||${rnk}`;
+        let g = groupsMap.get(gKey);
+        if (!g) {
+          g = {
+            key: gKey,
+            taxon: taxonLabel,
+            rank: rnk,
+            phylum: phy,
+            family: fam,
+            genus: gen,
+            totalLots: 0,
+            siteCounts: {},
+            museumIds: [],
+            fieldIdsWhenNoMuseum: []
+          };
+          groupsMap.set(gKey, g);
+        }
+        g.totalLots++;
+        g.siteCounts[sid] = (g.siteCounts[sid] || 0) + 1;
+        if (!g.phylum && phy) g.phylum = phy;
+        if (!g.family && fam) g.family = fam;
+        if (!g.genus && gen) g.genus = gen;
+
+        if (musId) {
+          g.museumIds.push({ id: musId, fieldId: fieldId, site: sid, isMuseum: true });
+        } else if (fieldId) {
+          g.fieldIdsWhenNoMuseum.push({ id: fieldId, fieldId: fieldId, site: sid, isMuseum: false });
+        }
+      }
+
+      let groupedRows = Array.from(groupsMap.values());
+      // Sort: exact taxon match first if query present, then by totalLots desc, then alphabetically
+      groupedRows.sort((a, b) => {
+        if (qLower) {
+          const aExact = a.taxon.toLowerCase() === qLower ? 1 : 0;
+          const bExact = b.taxon.toLowerCase() === qLower ? 1 : 0;
+          if (aExact !== bExact) return bExact - aExact;
+          const aStarts = a.taxon.toLowerCase().startsWith(qLower) ? 1 : 0;
+          const bStarts = b.taxon.toLowerCase().startsWith(qLower) ? 1 : 0;
+          if (aStarts !== bStarts) return bStarts - aStarts;
+        }
+        return (b.totalLots - a.totalLots) || a.taxon.localeCompare(b.taxon);
+      });
+
+      // Summary text & site pills
+      const MAX_DISPLAY_GROUPS = 200;
+      const shownGroups = groupedRows.slice(0, MAX_DISPLAY_GROUPS);
+      const rankDesc = rankVal === "ALL" ? "all taxonomic ranks" : `${rankVal}-rank`;
+      const scopeDesc = siteVal === "ALL"
+        ? "all completed bioblitzes"
+        : getSiteDisplayLabel(siteMetaMap[siteVal] || { id: siteVal });
+
+      if (summaryEl) {
+        const queryPart = rawQuery ? ` matching "${rawQuery}"` : "";
+        const truncPart = groupedRows.length > MAX_DISPLAY_GROUPS ? ` (showing top ${MAX_DISPLAY_GROUPS} taxa)` : "";
+        summaryEl.textContent =
+          `Found ${fmt(matchingLots.length)} specimen lot${matchingLots.length === 1 ? "" : "s"} across ${fmt(groupedRows.length)} unique taxon entries (${rankDesc} · ${scopeDesc})${queryPart}${truncPart}`;
+      }
+
+      if (pillsEl) {
+        const activeSites = Object.keys(siteLotTotals);
+        if (activeSites.length === 0) {
+          pillsEl.innerHTML = "";
+        } else {
+          pillsEl.innerHTML = (DASHBOARD_DATA.bioblitzes || [])
+            .filter(b => siteLotTotals[b.id] > 0)
+            .map(b => {
+              const col = b.color || "#0284c7";
+              return `<span class="pill" style="background:${col}18; color:${col}; border:1px solid ${col}55;">${escHtml(getSiteDisplayLabel(b))}: ${fmt(siteLotTotals[b.id])} lot${siteLotTotals[b.id] === 1 ? "" : "s"}</span>`;
+            }).join("");
+        }
+      }
+
+      if (shownGroups.length === 0) {
+        const hint = (rawQuery && rankVal !== "ALL")
+          ? ` Try switching Taxonomic Rank to "All Ranks" to search across Genus, Family, and Higher determinations.`
+          : "";
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding:1.5rem; color:var(--muted);">
+              No specimen records found for the selected filters.${escHtml(hint)}
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = shownGroups.map(g => {
+        const isItalic = (g.rank === "Species" || g.rank === "Genus") && g.taxon !== "Undetermined";
+        const lineageParts = [g.phylum, g.family].filter(Boolean);
+        const lineageStr = lineageParts.length ? lineageParts.join(" · ") : "Unassigned higher lineage";
+        const rCol = RANK_COLORS[g.rank] || "#64748b";
+
+        const siteBadgesHtml = Object.entries(g.siteCounts)
+          .sort((a, b) => b[1] - a[1])
+          .map(([sid, cnt]) => {
+            const sObj = siteMetaMap[sid] || { id: sid };
+            const sCol = sObj.color || "#0284c7";
+            const sLabel = BIOBLITZ_SITE_LABELS[sid] ? `${BIOBLITZ_SITE_LABELS[sid]} (${sid})` : (sObj.short_name || sid);
+            return `<span class="pill" style="margin:1px 3px 1px 0; background:${sCol}18; color:${sCol}; border:1px solid ${sCol}44;">${escHtml(sLabel)}: ${fmt(cnt)}</span>`;
+          }).join(" ");
+
+        // Combine Museum IDs first, then Field IDs for sites without Museum accession IDs yet (e.g., Monterey CAHP)
+        const allIdItems = [...g.museumIds, ...g.fieldIdsWhenNoMuseum];
+        // If user searched a specific ID substring, prioritize matching IDs first
+        if (qLower) {
+          allIdItems.sort((a, b) => {
+            const aHit = (a.id.toLowerCase().includes(qLower) || a.fieldId.toLowerCase().includes(qLower)) ? 1 : 0;
+            const bHit = (b.id.toLowerCase().includes(qLower) || b.fieldId.toLowerCase().includes(qLower)) ? 1 : 0;
+            return bHit - aHit;
+          });
+        }
+
+        const isExpanded = expandedLookupRows.has(g.key);
+        const PREVIEW_LIMIT = 5;
+        const visibleIds = isExpanded ? allIdItems : allIdItems.slice(0, PREVIEW_LIMIT);
+        const hiddenCount = allIdItems.length - visibleIds.length;
+
+        let idsHtml = visibleIds.map(item => {
+          if (item.isMuseum) {
+            const titleTip = item.fieldId ? `${item.site} · Field ID: ${item.fieldId}` : item.site;
+            return `<span class="museum-chip" title="${escHtml(titleTip)}">${escHtml(item.id)}</span>`;
+          } else {
+            return `<span class="museum-chip field-fallback" title="${escHtml(item.site)} Field ID (Museum accession pending)">${escHtml(item.id)} (Field ID)</span>`;
+          }
+        }).join(" ");
+
+        if (hiddenCount > 0) {
+          const encKey = encodeURIComponent(g.key).replace(/'/g, "%27");
+          idsHtml += ` <span class="museum-chip more-toggle" onclick="toggleExpandMuseumChips('${encKey}')" title="Click to show all ${allIdItems.length} IDs">+${fmt(hiddenCount)} more</span>`;
+        } else if (isExpanded && allIdItems.length > PREVIEW_LIMIT) {
+          const encKey = encodeURIComponent(g.key).replace(/'/g, "%27");
+          idsHtml += ` <span class="museum-chip more-toggle" onclick="toggleExpandMuseumChips('${encKey}')">Show less</span>`;
+        }
+
+        if (!idsHtml) {
+          idsHtml = `<span style="color:var(--muted); font-size:0.78rem;">—</span>`;
+        }
+
+        return `
+          <tr>
+            <td>
+              <div style="font-weight:700; color:var(--navy); ${isItalic ? "font-style:italic;" : ""}">${escHtml(g.taxon)}</div>
+              <div style="font-size:0.73rem; color:var(--muted);">${escHtml(lineageStr)}</div>
+            </td>
+            <td>
+              <span class="pill" style="background:${rCol}1f; color:${rCol}; border:1px solid ${rCol}55;">${escHtml(g.rank)}</span>
+            </td>
+            <td>${siteBadgesHtml}</td>
+            <td class="num"><strong>${fmt(g.totalLots)}</strong></td>
+            <td style="max-width:410px; line-height:1.6;">${idsHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
     let selectedUpsetKey = null;
 
     function renderUpsetPlot() {
@@ -1781,6 +2152,7 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
       renderRankResolution(rec);
       renderInteractiveVenns();
       renderUpsetPlot();
+      runRankTaxonSearch();
       renderComparisonTable();
       renderMapCircles();
     }
@@ -1890,6 +2262,23 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
           "rank_breakdown": [{ "rank": "Species", "count": 1202 }]
         };
         DASHBOARD_DATA.bioblitzes.push(bodegaDemo);
+        if (Array.isArray(DASHBOARD_DATA.specimen_index)) {
+          let cabbSeq = 1;
+          bodegaTree.forEach(([pName, , fNodes]) => {
+            fNodes.forEach(([fName, , , gNodes]) => {
+              gNodes.forEach(([gName, , sNodes]) => {
+                sNodes.forEach(([sName, sCnt]) => {
+                  for (let k = 0; k < sCnt; k++) {
+                    const numStr = String(cabbSeq++).padStart(4, "0");
+                    DASHBOARD_DATA.specimen_index.push([
+                      "CABB", `BML:2027:${numStr}`, `CABB-${numStr}`, "Species", sName, pName, fName, gName, "BML-1"
+                    ]);
+                  }
+                });
+              });
+            });
+          });
+        }
         DASHBOARD_DATA.completed_bioblitz_count = DASHBOARD_DATA.bioblitzes.length;
         DASHBOARD_DATA.combined.metrics.specimens_collected += 1202;
         DASHBOARD_DATA.combined.metrics.determined_specimens += 1202;
@@ -1899,6 +2288,7 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
       }
       populateDropdown();
       populateVennSelectors();
+      populateLookupControls();
       if (sim2027Active) {
         document.getElementById("vennSiteB").value = "CABB";
       }
@@ -1925,6 +2315,8 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
         const idxGenus = headers.findIndex(h => h === "genus");
         const idxRank = headers.findIndex(h => h === "rank");
         const idxSci = headers.findIndex(h => h.includes("scientific name"));
+        const idxMus = headers.findIndex(h => h.includes("museum id") || h.includes("catalog"));
+        const idxFid = headers.findIndex(h => h.includes("field id") || h.includes("specimen id"));
 
         const pTreeMap = {};
         const phySet = new Set(), famSet = new Set(), genSet = new Set(), spSet = new Set();
@@ -2006,10 +2398,24 @@ window.EMBEDDED_DASHBOARD_DATA = {"project_title":"California Intertidal Biodive
             { rank: "Higher", count: Math.max(totalRows - spRows, 0) }
           ]
         });
+        if (Array.isArray(DASHBOARD_DATA.specimen_index)) {
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, "").trim());
+            const phy = idxPhylum >= 0 ? cols[idxPhylum] : "";
+            const fam = idxFamily >= 0 ? cols[idxFamily] : "";
+            const gen = idxGenus >= 0 ? cols[idxGenus] : "";
+            const rnk = (idxRank >= 0 && cols[idxRank]) ? cols[idxRank] : "Undetermined";
+            const sci = idxSci >= 0 ? cols[idxSci] : "";
+            const mus = idxMus >= 0 ? cols[idxMus] : "";
+            const fid = (idxFid >= 0 && cols[idxFid]) ? cols[idxFid] : `${newId}-${String(i).padStart(4, "0")}`;
+            DASHBOARD_DATA.specimen_index.push([newId, mus, fid, rnk, sci || gen || fam || phy, phy, fam, gen, ""]);
+          }
+        }
         DASHBOARD_DATA.completed_bioblitz_count = DASHBOARD_DATA.bioblitzes.length;
         DASHBOARD_DATA.combined.metrics.specimens_collected += totalRows;
         populateDropdown();
         populateVennSelectors();
+        populateLookupControls();
         document.getElementById("vennSiteB").value = newId;
         selectView(newId, true);
       };
