@@ -24,7 +24,7 @@
     },
     {
       "id": "CAHP",
-      "short_name": "Hopkins / Monterey (CAHP)",
+      "short_name": "Monterey (CAHP)",
       "name": "Hopkins Marine Station Bioblitz",
       "enabled": true,
       "status": "Completed",
@@ -88,7 +88,7 @@
     },
     {
       "id": "CAEU",
-      "short_name": "Humboldt / Eureka (CAEU)",
+      "short_name": "Eureka (CAEU)",
       "name": "Humboldt Bioblitz",
       "enabled": true,
       "status": "Completed",
