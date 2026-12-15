@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>California Intertidal Biodiversity DNA Reference Barcoding Project — Data Dashboard</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --navy: #0f172a;
+      --slate: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ocean: #0284c7;
+      --kelp: #0d9488;
+      --accent: #0369a1;
+      --badge-bg: #e0f2fe;
+      --badge-fg: #0369a1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--navy);
+      line-height: 1.5;
+    }
+    body.presentation-mode { font-size: 112%; }
+    body.presentation-mode .kpi-value { font-size: 2.35rem; }
+
+    /* Top GitHub Repository Bar */
+    .gh-bar {
+      background: #0b1324;
+      color: #cbd5e1;
+      padding: 0.6rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      border-bottom: 1px solid #1e293b;
+      gap: 0.75rem;
+    }
+    .gh-repo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #f8fafc;
+    }
+    .gh-branch {
+      background: #1e293b;
+      color: #38bdf8;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      border: 1px solid #334155;
+    }
+    .gh-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .btn {
+      cursor: pointer;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 0.38rem 0.8rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary { background: var(--ocean); border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-kelp { background: var(--kelp); border-color: #0f766e; color: #fff; }
+    .btn-kelp:hover { background: #0f766e; }
+
+    /* Hero Header */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #0c4a6e 58%, #115e59 100%);
+      color: #ffffff;
+      padding: 1.75rem 1.5rem;
+      border-bottom: 4px solid #38bdf8;
+    }
+    .container { max-width: 1380px; margin: 0 auto; }
+    .hero-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1.25rem;
+    }
+    .hero-eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.76rem;
+      color: #7dd3fc;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+    .hero h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.35rem;
+    }
+    .hero p { color: #cbd5e1; font-size: 0.95rem; max-width: 780px; }
+
+    /* Dropdown Control Panel */
+    .control-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      padding: 0.9rem 1.1rem;
+      border-radius: 10px;
+      min-width: 330px;
+      backdrop-filter: blur(6px);
+    }
+    .control-box label {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #bae6fd;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    .dropdown-select {
+      width: 100%;
+      padding: 0.58rem 0.75rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--navy);
+      background: #ffffff;
+      border: 2px solid #38bdf8;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .active-meta {
+      margin-top: 0.45rem;
+      font-size: 0.78rem;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    /* Main Content Layout */
+    main { padding: 1.4rem 1.5rem 3rem; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+    }
+    @media (max-width: 1150px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--ocean);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .kpi-card.milestone { border-top-color: #f59e0b; background: #fffbeb; }
+    .kpi-card.specimens { border-top-color: #0f172a; }
+    .kpi-card.taxa { border-top-color: var(--kelp); }
+    .kpi-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .kpi-value {
+      font-size: 1.95rem;
+      font-weight: 800;
+      color: var(--navy);
+      margin: 0.2rem 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { font-size: 0.78rem; color: var(--slate); }
+
+    /* Grid Panels */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      gap: 1.25rem;
+      margin-bottom: 1.35rem;
+    }
+    @media (max-width: 1024px) { .two-col { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.2rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 1.02rem; font-weight: 700; color: var(--navy); }
+    .card-subtitle { font-size: 0.8rem; color: var(--muted); }
+
+    /* Map */
+    #map {
+      width: 100%;
+      height: 440px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--slate);
+      align-items: center;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 5px;
+      border: 2px solid #0284c7;
+      background: rgba(2, 132, 199, 0.22);
+    }
+
+    /* Comparison Matrix Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td {
+      padding: 0.62rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--slate);
+      font-weight: 700;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr.selectable-row { cursor: pointer; transition: background 0.12s; }
+    tr.selectable-row:hover { background: #f0f9ff; }
+    tr.active-row { background: #e0f2fe; font-weight: 700; }
+    .num { text-align: right; }
+    .pill {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+    }
+    .pill.done { background: #dcfce7; color: #166534; }
+    .pill.sim { background: #ffedd5; color: #9a3412; }
+
+    /* Bar Charts */
+    .phyla-scroll { max-height: 380px; overflow-y: auto; padding-right: 0.35rem; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 135px 1fr 68px;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.48rem;
+      font-size: 0.82rem;
+    }
+    .bar-label { font-weight: 600; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track {
+      height: 14px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #0d9488);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .bar-val { text-align: right; font-weight: 700; color: var(--slate); font-variant-numeric: tabular-nums; }
+
+    /* Rank Stacked Strip */
+    .rank-strip {
+      display: flex;
+      height: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 0.75rem 0;
+      border: 1px solid var(--border);
+    }
+    .rank-legend { display: flex; flex-wrap: wrap; gap: 0.85rem; font-size: 0.8rem; margin-bottom: 0.5rem; }
+    .rank-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
+
+    /* Pipeline Drawer */
+    .drawer {
+      display: none;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 1.2rem;
+      margin-bottom: 1.35rem;
+      border: 1px solid #334155;
+    }
+    .drawer.open { display: block; }
+    .drawer pre {
+      background: #020617;
+      color: #7dd3fc;
+      padding: 0.85rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin-top: 0.6rem;
+    }
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 1.5rem;
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- GitHub Repository Top Navigation -->
+  <div class="gh-bar">
+    <div class="gh-repo">
+      <span>ca-intertidal-dna / <strong>biodiversity-dashboard</strong></span>
+      <span class="gh-branch">main · 2026-2027</span>
+      <span id="simStatusBadge" style="display:none; background:#9a3412; color:#ffedd5; padding:0.15rem 0.55rem; border-radius:999px; font-size:0.74rem;">2027 Demo Active</span>
+    </div>
+    <div class="gh-actions">
+      <button class="btn" onclick="toggleDrawer()">2027 Repo Sync Architecture</button>
+      <button class="btn btn-kelp" id="sim2027Btn" onclick="toggleSimulate2027()">+ Simulate 2027 Bioblitz (Bodega Bay)</button>
+      <label class="btn" style="display:inline-flex; align-items:center; gap:4px;">
+        Upload 2027 CSV
+        <input type="file" id="csvUploadInput" accept=".csv" style="display:none;" onchange="handleCsvUpload(event)" />
+      </label>
+      <button class="btn btn-primary" onclick="document.body.classList.toggle('presentation-mode')">Presentation Mode</button>
+    </div>
+  </div>
+
+  <!-- Hero Banner & Dropdown Tab -->
+  <header class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="hero-eyebrow">California Intertidal Biodiversity DNA Reference Barcoding Project</div>
+        <h1>Statewide Bioblitz Specimen &amp; Taxonomic Coverage Dashboard</h1>
+        <p>Standardized WoRMS taxonomic reference monitoring across California intertidal bioblitz repositories (SIO-BIC, Stanford Hopkins Marine Station, NHMLAC, and SCCWRP).</p>
+      </div>
+      <div class="control-box">
+        <label for="bioblitzSelect">Select Bioblitz Dataset View (Dropdown Tab)</label>
+        <select id="bioblitzSelect" class="dropdown-select" onchange="onSelectView(this.value)"></select>
+        <div class="active-meta">
+          <span id="activeHostText">—</span>
+          <span id="activeDateText">—</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Collapsible 2027 Multi-Repository Sync Drawer -->
+    <section id="pipelineDrawer" class="drawer">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+        <strong style="color:#38bdf8; font-size:1rem;">Automated 2027 Multi-Repository Update Workflow</strong>
+        <button class="btn" onclick="toggleDrawer()">Close</button>
+      </div>
+      <p style="font-size:0.86rem; color:#cbd5e1;">
+        As additional bioblitzes are completed in 2027, register each new repository or workbook inside <code>config/repositories.json</code> (`"enabled": true`) and run <code>update_dashboard.py</code> locally or via GitHub Actions. The ETL pipeline normalizes WoRMS columns, computes exact cross-bioblitz set unions for unique Species, Genera, Families, and Phyla, updates <code>data/dashboard_data.json</code>, and adds a new 50 km wide sampling circle on the map.
+      </p>
+      <pre>python scripts/update_dashboard.py --config config/repositories.json --output-json data/dashboard_data.json --inject-html index.html</pre>
+    </section>
+
+    <!-- Primary 6 KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card milestone">
+        <div class="kpi-label">Bioblitzes Completed</div>
+        <div class="kpi-value" id="kpiCompleted">2</div>
+        <div class="kpi-sub" id="kpiCompletedSub">Completed to date (2026 baseline)</div>
+      </div>
+      <div class="kpi-card specimens">
+        <div class="kpi-label">Specimens Collected</div>
+        <div class="kpi-value" id="kpiSpecimens">8,709</div>
+        <div class="kpi-sub" id="kpiSpecimensSub">Cataloged specimen lots (Field IDs)</div>
+      </div>
+      <div class="kpi-card taxa">
+        <div class="kpi-label">Unique Species</div>
+        <div class="kpi-value" id="kpiSpecies">1,089</div>
+        <div class="kpi-sub" id="kpiSpeciesSub">WoRMS species-rank taxa</div>
+      </div>
+      <div class="kpi-card taxa">
+        <div class="kpi-label">Unique Genera</div>
+        <div class="kpi-value" id="kpiGenera">1,009</div>
+        <div class="kpi-sub" id="kpiGeneraSub">Standardized WoRMS genera</div>
+      </div>
+      <div class="kpi-card taxa">
+        <div class="kpi-label">Unique Families</div>
+        <div class="kpi-value" id="kpiFamilies">593</div>
+        <div class="kpi-sub" id="kpiFamiliesSub">Standardized WoRMS families</div>
+      </div>
+      <div class="kpi-card taxa">
+        <div class="kpi-label">Unique Phyla</div>
+        <div class="kpi-value" id="kpiPhyla">29</div>
+        <div class="kpi-sub" id="kpiPhylaSub">Metazoan, algal &amp; protist phyla</div>
+      </div>
+    </section>
+
+    <!-- Map (50 km Wide Circles) + Phylum Breakdown -->
+    <section class="two-col">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Completed Bioblitz Map (50 km Wide Sampling Circles)</div>
+            <div class="card-subtitle">Each circle spans 50 km diameter (25 km geodesic radius) around completed bioblitz hubs</div>
+          </div>
+          <button class="btn" style="background:#f1f5f9; color:#0f172a; border-color:#cbd5e1;" onclick="fitAllMapSites()">Fit All CA Coast</button>
+        </div>
+        <div id="map"></div>
+        <div class="map-legend">
+          <span><span class="legend-dot"></span><strong>50 km Wide Circle</strong> (25,000 m radius)</span>
+          <span>Click any coastal zone or switch the dropdown tab above to inspect site metrics.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="phylaChartTitle">Specimens Collected by Phylum</div>
+            <div class="card-subtitle" id="phylaChartSub">All 29 determined phyla ranked by specimen count</div>
+          </div>
+          <input type="text" id="phylumFilterInput" placeholder="Filter phyla..." oninput="renderPhylaBars()"
+                 style="padding:0.35rem 0.6rem; border:1px solid #cbd5e1; border-radius:6px; font-size:0.8rem;" />
+        </div>
+        <div id="phylaBarsContainer" class="phyla-scroll"></div>
+
+        <!-- Taxonomic Resolution Strip -->
+        <div style="margin-top:1.1rem; padding-top:0.85rem; border-top:1px solid var(--border);">
+          <div class="card-title" style="font-size:0.9rem;">Taxonomic Identification Resolution (<span id="rankScopeLabel">All Bioblitzes</span>)</div>
+          <div id="rankStrip" class="rank-strip"></div>
+          <div id="rankLegend" class="rank-legend"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- All vs Individual Bioblitz Comparison Table -->
+    <section class="card" style="margin-bottom:1.35rem;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Summary Matrix: All Bioblitzes vs. Each Individual Bioblitz</div>
+          <div class="card-subtitle">Click any row to synchronize the dashboard dropdown tab, phylum distribution, and coastal map</div>
+        </div>
+        <span class="pill" id="overlapBadge">Cross-bioblitz shared taxa: 167 species · 217 genera · 185 families · 16 phyla</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bioblitz Dataset</th>
+              <th>Status &amp; Dates</th>
+              <th>Host Institution / Location</th>
+              <th class="num">Specimens Collected</th>
+              <th class="num">Unique Phyla</th>
+              <th class="num">Unique Families</th>
+              <th class="num">Unique Genera</th>
+              <th class="num">Unique Species</th>
+              <th class="num">Species-Rank ID %</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    California Intertidal Biodiversity DNA Reference Barcoding Project · GitHub Pages Dashboard · Powered by automated WoRMS multi-repository Python ETL (<code>update_dashboard.py</code>)
+  </footer>
+
+  <script>
+    /* __DATA_START__ */
+    window.EMBEDDED_DASHBOARD_DATA = {
+      "project_title": "California Intertidal Biodiversity DNA Reference Barcoding Project",
+      "generated_at": "2026-12-14",
+      "completed_bioblitz_count": 2,
+      "circle_width_km": 50,
+      "circle_radius_km": 25,
+      "overlap_summary": {
+        "shared_species": 167,
+        "shared_genera": 217,
+        "shared_families": 185,
+        "shared_phyla": 16
+      },
+      "combined": {
+        "id": "ALL",
+        "short_name": "All Bioblitzes Combined",
+        "name": "All Completed Bioblitzes Combined (2 Events)",
+        "date_display": "June – December 2026",
+        "status": "Cumulative",
+        "host": "Statewide Consortium (SIO, Stanford HMS, NHMLAC, SCCWRP)",
+        "region": "California Coastline",
+        "lat": 34.7439,
+        "lon": -119.5794,
+        "circle_diameter_km": 50,
+        "circle_radius_m": 25000,
+        "metrics": {
+          "specimens_collected": 8709,
+          "determined_specimens": 8519,
+          "unique_species": 1089,
+          "unique_binomial_species": 1087,
+          "unique_genera": 1009,
+          "unique_families": 593,
+          "unique_phyla": 29,
+          "species_id_rate_pct": 51.8
+        },
+        "phylum_breakdown": [
+          {"phylum": "Arthropoda", "specimens": 2149},
+          {"phylum": "Mollusca", "specimens": 1798},
+          {"phylum": "Annelida", "specimens": 1231},
+          {"phylum": "Platyhelminthes", "specimens": 599},
+          {"phylum": "Nematoda", "specimens": 401},
+          {"phylum": "Echinodermata", "specimens": 398},
+          {"phylum": "Rhodophyta", "specimens": 339},
+          {"phylum": "Nemertea", "specimens": 301},
+          {"phylum": "Chordata", "specimens": 258},
+          {"phylum": "Bryozoa", "specimens": 230},
+          {"phylum": "Xenacoelomorpha", "specimens": 228},
+          {"phylum": "Porifera", "specimens": 182},
+          {"phylum": "Cnidaria", "specimens": 158},
+          {"phylum": "Ochrophyta", "specimens": 85},
+          {"phylum": "Chlorophyta", "specimens": 55},
+          {"phylum": "Gastrotricha", "specimens": 20},
+          {"phylum": "Entoprocta", "specimens": 20},
+          {"phylum": "Chaetognatha", "specimens": 11},
+          {"phylum": "Myzozoa", "specimens": 11},
+          {"phylum": "Hemichordata", "specimens": 8},
+          {"phylum": "Heterokontophyta", "specimens": 6},
+          {"phylum": "Cercozoa", "specimens": 6},
+          {"phylum": "Phoronida", "specimens": 6},
+          {"phylum": "Brachiopoda", "specimens": 5},
+          {"phylum": "Kinorhyncha", "specimens": 5},
+          {"phylum": "Ctenophora", "specimens": 3},
+          {"phylum": "Ciliophora", "specimens": 2},
+          {"phylum": "Foraminifera", "specimens": 2},
+          {"phylum": "Gnathostomulida", "specimens": 2}
+        ],
+        "rank_breakdown": [
+          {"rank": "Species", "count": 4510},
+          {"rank": "Genus", "count": 2490},
+          {"rank": "Family", "count": 929},
+          {"rank": "Higher", "count": 613},
+          {"rank": "Undetermined", "count": 167}
+        ]
+      },
+      "bioblitzes": [
+        {
+          "id": "CASD",
+          "short_name": "San Diego (CASD)",
+          "name": "San Diego Bioblitz",
+          "date_display": "June 18 – July 3, 2026",
+          "status": "Completed",
+          "host": "Scripps Institution of Oceanography (UC San Diego)",
+          "region": "La Jolla & San Diego County Coast, CA",
+          "lat": 32.8663,
+          "lon": -117.2546,
+          "circle_diameter_km": 50,
+          "circle_radius_m": 25000,
+          "color": "#0284c7",
+          "metrics": {
+            "specimens_collected": 7449,
+            "determined_specimens": 7421,
+            "unique_species": 909,
+            "unique_binomial_species": 907,
+            "unique_genera": 914,
+            "unique_families": 551,
+            "unique_phyla": 28,
+            "species_id_rate_pct": 49.2
+          },
+          "phylum_breakdown": [
+            {"phylum": "Arthropoda", "specimens": 1849},
+            {"phylum": "Mollusca", "specimens": 1392},
+            {"phylum": "Annelida", "specimens": 1198},
+            {"phylum": "Platyhelminthes", "specimens": 573},
+            {"phylum": "Nematoda", "specimens": 401},
+            {"phylum": "Echinodermata", "specimens": 386},
+            {"phylum": "Nemertea", "specimens": 273},
+            {"phylum": "Rhodophyta", "specimens": 243},
+            {"phylum": "Bryozoa", "specimens": 230},
+            {"phylum": "Xenacoelomorpha", "specimens": 228},
+            {"phylum": "Chordata", "specimens": 184},
+            {"phylum": "Porifera", "specimens": 137},
+            {"phylum": "Cnidaria", "specimens": 123},
+            {"phylum": "Ochrophyta", "specimens": 77},
+            {"phylum": "Chlorophyta", "specimens": 39},
+            {"phylum": "Gastrotricha", "specimens": 20},
+            {"phylum": "Entoprocta", "specimens": 15},
+            {"phylum": "Chaetognatha", "specimens": 11},
+            {"phylum": "Hemichordata", "specimens": 8},
+            {"phylum": "Heterokontophyta", "specimens": 6},
+            {"phylum": "Brachiopoda", "specimens": 5},
+            {"phylum": "Cercozoa", "specimens": 5},
+            {"phylum": "Kinorhyncha", "specimens": 5},
+            {"phylum": "Phoronida", "specimens": 5},
+            {"phylum": "Ctenophora", "specimens": 3},
+            {"phylum": "Foraminifera", "specimens": 2},
+            {"phylum": "Gnathostomulida", "specimens": 2},
+            {"phylum": "Ciliophora", "specimens": 1}
+          ],
+          "rank_breakdown": [
+            {"rank": "Species", "count": 3664},
+            {"rank": "Genus", "count": 2315},
+            {"rank": "Family", "count": 906},
+            {"rank": "Higher", "count": 559},
+            {"rank": "Undetermined", "count": 5}
+          ]
+        },
+        {
+          "id": "CAHP",
+          "short_name": "Hopkins / Monterey (CAHP)",
+          "name": "Hopkins Marine Station Bioblitz",
+          "date_display": "December 6 – 12, 2026",
+          "status": "Completed",
+          "host": "Hopkins Marine Station (Stanford University)",
+          "region": "Pacific Grove & Monterey Bay, CA",
+          "lat": 36.6214,
+          "lon": -121.9042,
+          "circle_diameter_km": 50,
+          "circle_radius_m": 25000,
+          "color": "#0d9488",
+          "metrics": {
+            "specimens_collected": 1260,
+            "determined_specimens": 1098,
+            "unique_species": 347,
+            "unique_binomial_species": 347,
+            "unique_genera": 312,
+            "unique_families": 227,
+            "unique_phyla": 17,
+            "species_id_rate_pct": 67.1
+          },
+          "phylum_breakdown": [
+            {"phylum": "Mollusca", "specimens": 406},
+            {"phylum": "Arthropoda", "specimens": 300},
+            {"phylum": "Rhodophyta", "specimens": 96},
+            {"phylum": "Chordata", "specimens": 74},
+            {"phylum": "Porifera", "specimens": 45},
+            {"phylum": "Cnidaria", "specimens": 35},
+            {"phylum": "Annelida", "specimens": 33},
+            {"phylum": "Nemertea", "specimens": 28},
+            {"phylum": "Platyhelminthes", "specimens": 26},
+            {"phylum": "Chlorophyta", "specimens": 16},
+            {"phylum": "Echinodermata", "specimens": 12},
+            {"phylum": "Myzozoa", "specimens": 11},
+            {"phylum": "Ochrophyta", "specimens": 8},
+            {"phylum": "Entoprocta", "specimens": 5},
+            {"phylum": "Cercozoa", "specimens": 1},
+            {"phylum": "Ciliophora", "specimens": 1},
+            {"phylum": "Phoronida", "specimens": 1}
+          ],
+          "rank_breakdown": [
+            {"rank": "Species", "count": 846},
+            {"rank": "Genus", "count": 175},
+            {"rank": "Family", "count": 23},
+            {"rank": "Higher", "count": 54},
+            {"rank": "Undetermined", "count": 162}
+          ]
+        }
+      ]
+    };
+    /* __DATA_END__ */
+
+    let BASE_DATA = JSON.parse(JSON.stringify(window.EMBEDDED_DASHBOARD_DATA));
+    let DASHBOARD_DATA = JSON.parse(JSON.stringify(BASE_DATA));
+    let currentViewId = "ALL";
+    let sim2027Active = false;
+    let mapInstance = null;
+    let circleLayers = [];
+
+    const RANK_COLORS = {
+      "Species": "#0284c7",
+      "Genus": "#0d9488",
+      "Family": "#6366f1",
+      "Higher": "#f59e0b",
+      "Undetermined": "#94a3b8"
+    };
+
+    function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
+
+    function toggleDrawer() {
+      document.getElementById("pipelineDrawer").classList.toggle("open");
+    }
+
+    async function initDashboard() {
+      try {
+        const resp = await fetch("data/dashboard_data.json", { cache: "no-store" });
+        if (resp.ok) {
+          BASE_DATA = await resp.json();
+          DASHBOARD_DATA = JSON.parse(JSON.stringify(BASE_DATA));
+        }
+      } catch (_) {
+        // Running via local file:// or standalone HTML; use embedded verified payload
+      }
+      initMap();
+      populateDropdown();
+      renderAll();
+    }
+
+    function initMap() {
+      if (typeof L === "undefined") {
+        document.getElementById("map").innerHTML =
+          "<div style='padding:2rem;text-align:center;color:#475569;'>Offline mode: Connect to internet to load coastal map tiles. Completed sites: San Diego (32.8663° N, 117.2546° W) &amp; Hopkins Marine Station (36.6214° N, 121.9042° W), each with a 50 km wide circle (25 km radius).</div>";
+        return;
+      }
+      mapInstance = L.map("map", { scrollWheelZoom: true }).setView([35.1, -119.8], 6);
+      const voyager = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5qej_1_79d79d463928720662c431b2", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        maxZoom: 18
+      }).addTo(mapInstance);
+      const ocean = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri",
+        maxZoom: 13
+      });
+      L.control.layers({ "Coastal Street & Terrain": voyager, "Esri Ocean Basemap": ocean }).addTo(mapInstance);
+      L.control.scale({ metric: true, imperial: true }).addTo(mapInstance);
+    }
+
+    function renderMapCircles() {
+      if (!mapInstance) return;
+      circleLayers.forEach(layer => mapInstance.removeLayer(layer));
+      circleLayers = [];
+
+      DASHBOARD_DATA.bioblitzes.forEach(site => {
+        const isSelected = (currentViewId === "ALL" || currentViewId === site.id);
+        const radiusMeters = site.circle_radius_m || 25000; // 25,000 m radius = 50 km wide circle
+        const color = site.color || "#0284c7";
+
+        const circle = L.circle([site.lat, site.lon], {
+          radius: radiusMeters,
+          color: color,
+          weight: isSelected ? 3 : 1.5,
+          fillColor: color,
+          fillOpacity: isSelected ? 0.25 : 0.08
+        }).addTo(mapInstance);
+
+        const marker = L.circleMarker([site.lat, site.lon], {
+          radius: isSelected ? 7 : 5,
+          color: "#ffffff",
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 1
+        }).addTo(mapInstance);
+
+        const popupHtml = `
+          <div style="font-family:sans-serif; min-width:220px;">
+            <div style="font-weight:800; font-size:0.95rem; color:#0f172a; margin-bottom:2px;">${site.name} (${site.id})</div>
+            <div style="font-size:0.78rem; color:#475569; margin-bottom:6px;">${site.date_display}<br/>${site.host}</div>
+            <div style="font-size:0.82rem; border-top:1px solid #e2e8f0; padding-top:6px; line-height:1.55;">
+              <strong>Sampling Footprint:</strong> 50 km wide circle (25 km radius)<br/>
+              <strong>Specimens Collected:</strong> ${fmt(site.metrics.specimens_collected)}<br/>
+              <strong>Unique Species:</strong> ${fmt(site.metrics.unique_species)}<br/>
+              <strong>Unique Genera:</strong> ${fmt(site.metrics.unique_genera)}<br/>
+              <strong>Unique Families:</strong> ${fmt(site.metrics.unique_families)}<br/>
+              <strong>Unique Phyla:</strong> ${fmt(site.metrics.unique_phyla)}
+            </div>
+          </div>
+        `;
+        circle.bindPopup(popupHtml);
+        marker.bindPopup(popupHtml);
+        circle.on("click", () => selectView(site.id, false));
+        marker.on("click", () => selectView(site.id, false));
+
+        circleLayers.push(circle, marker);
+      });
+    }
+
+    function fitAllMapSites() {
+      if (!mapInstance || DASHBOARD_DATA.bioblitzes.length === 0) return;
+      const bounds = L.latLngBounds(DASHBOARD_DATA.bioblitzes.map(b => [b.lat, b.lon]));
+      mapInstance.fitBounds(bounds.pad(0.45));
+    }
+
+    function populateDropdown() {
+      const sel = document.getElementById("bioblitzSelect");
+      sel.innerHTML = "";
+      const optAll = document.createElement("option");
+      optAll.value = "ALL";
+      optAll.textContent = `All Bioblitzes Combined (${DASHBOARD_DATA.completed_bioblitz_count} Completed Events)`;
+      sel.appendChild(optAll);
+
+      DASHBOARD_DATA.bioblitzes.forEach(b => {
+        const opt = document.createElement("option");
+        opt.value = b.id;
+        opt.textContent = `${b.name} (${b.id} · ${b.date_display})`;
+        sel.appendChild(opt);
+      });
+      sel.value = currentViewId;
+    }
+
+    function getActiveRecord() {
+      if (currentViewId === "ALL") return DASHBOARD_DATA.combined;
+      return DASHBOARD_DATA.bioblitzes.find(b => b.id === currentViewId) || DASHBOARD_DATA.combined;
+    }
+
+    function onSelectView(viewId) {
+      selectView(viewId, true);
+    }
+
+    function selectView(viewId, adjustMap) {
+      currentViewId = viewId;
+      document.getElementById("bioblitzSelect").value = viewId;
+      renderAll();
+      if (adjustMap && mapInstance) {
+        if (viewId === "ALL") {
+          fitAllMapSites();
+        } else {
+          const site = DASHBOARD_DATA.bioblitzes.find(b => b.id === viewId);
+          if (site) mapInstance.flyTo([site.lat, site.lon], 9, { duration: 0.7 });
+        }
+      }
+    }
+
+    function renderAll() {
+      const rec = getActiveRecord();
+      const totalAllSpecimens = DASHBOARD_DATA.combined.metrics.specimens_collected;
+      const completedCount = DASHBOARD_DATA.completed_bioblitz_count;
+
+      document.getElementById("activeHostText").textContent = rec.host;
+      document.getElementById("activeDateText").textContent = rec.date_display;
+
+      // KPIs
+      document.getElementById("kpiCompleted").textContent = fmt(completedCount);
+      document.getElementById("kpiCompletedSub").textContent =
+        currentViewId === "ALL"
+          ? `All ${completedCount} completed bioblitzes shown`
+          : `Viewing 1 of ${completedCount} completed bioblitzes`;
+
+      document.getElementById("kpiSpecimens").textContent = fmt(rec.metrics.specimens_collected);
+      if (currentViewId === "ALL") {
+        const breakdownStr = DASHBOARD_DATA.bioblitzes
+          .map(b => `${b.id}: ${fmt(b.metrics.specimens_collected)}`)
+          .join(" · ");
+        document.getElementById("kpiSpecimensSub").textContent = breakdownStr;
+      } else {
+        const pct = ((100 * rec.metrics.specimens_collected) / Math.max(totalAllSpecimens, 1)).toFixed(1);
+        document.getElementById("kpiSpecimensSub").textContent =
+          `${pct}% of ${fmt(totalAllSpecimens)} total across all bioblitzes`;
+      }
+
+      document.getElementById("kpiSpecies").textContent = fmt(rec.metrics.unique_species);
+      document.getElementById("kpiSpeciesSub").textContent =
+        currentViewId === "ALL"
+          ? `${fmt(DASHBOARD_DATA.combined.metrics.unique_species)} statewide deduplicated species`
+          : `All bioblitzes combined: ${fmt(DASHBOARD_DATA.combined.metrics.unique_species)}`;
+
+      document.getElementById("kpiGenera").textContent = fmt(rec.metrics.unique_genera);
+      document.getElementById("kpiGeneraSub").textContent =
+        currentViewId === "ALL"
+          ? `WoRMS standardized genera`
+          : `All bioblitzes combined: ${fmt(DASHBOARD_DATA.combined.metrics.unique_genera)}`;
+
+      document.getElementById("kpiFamilies").textContent = fmt(rec.metrics.unique_families);
+      document.getElementById("kpiFamiliesSub").textContent =
+        currentViewId === "ALL"
+          ? `WoRMS standardized families`
+          : `All bioblitzes combined: ${fmt(DASHBOARD_DATA.combined.metrics.unique_families)}`;
+
+      document.getElementById("kpiPhyla").textContent = fmt(rec.metrics.unique_phyla);
+      document.getElementById("kpiPhylaSub").textContent =
+        currentViewId === "ALL"
+          ? `Across ${fmt(rec.metrics.determined_specimens)} phylum-determined lots`
+          : `All bioblitzes combined: ${fmt(DASHBOARD_DATA.combined.metrics.unique_phyla)} phyla`;
+
+      renderPhylaBars();
+      renderRankResolution(rec);
+      renderComparisonTable();
+      renderMapCircles();
+    }
+
+    function renderPhylaBars() {
+      const rec = getActiveRecord();
+      const q = (document.getElementById("phylumFilterInput").value || "").trim().toLowerCase();
+      const rows = (rec.phylum_breakdown || []).filter(p => p.phylum.toLowerCase().includes(q));
+      const maxVal = rows.length ? Math.max(...rows.map(r => r.specimens), 1) : 1;
+
+      document.getElementById("phylaChartTitle").textContent = `Specimens Collected by Phylum — ${rec.short_name}`;
+      document.getElementById("phylaChartSub").textContent =
+        `Showing ${rows.length} of ${rec.phylum_breakdown.length} determined phyla (${fmt(rec.metrics.determined_specimens)} determined records)`;
+
+      const container = document.getElementById("phylaBarsContainer");
+      container.innerHTML = rows.map(r => {
+        const widthPct = Math.max((100 * r.specimens) / maxVal, 1.2).toFixed(1);
+        return `
+          <div class="bar-row">
+            <div class="bar-label" title="${r.phylum}">${r.phylum}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${widthPct}%"></div></div>
+            <div class="bar-val">${fmt(r.specimens)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderRankResolution(rec) {
+      document.getElementById("rankScopeLabel").textContent = rec.short_name;
+      const ranks = rec.rank_breakdown || [];
+      const total = ranks.reduce((acc, r) => acc + r.count, 0) || 1;
+      document.getElementById("rankStrip").innerHTML = ranks.map(r => {
+        const pct = ((100 * r.count) / total).toFixed(2);
+        const col = RANK_COLORS[r.rank] || "#94a3b8";
+        return `<div style="width:${pct}%; background:${col};" title="${r.rank}: ${fmt(r.count)} (${pct}%)"></div>`;
+      }).join("");
+
+      document.getElementById("rankLegend").innerHTML = ranks.map(r => {
+        const pct = ((100 * r.count) / total).toFixed(1);
+        const col = RANK_COLORS[r.rank] || "#94a3b8";
+        return `<span><span class="rank-swatch" style="background:${col}"></span><strong>${r.rank}:</strong> ${fmt(r.count)} (${pct}%)</span>`;
+      }).join("");
+    }
+
+    function renderComparisonTable() {
+      const rows = [DASHBOARD_DATA.combined, ...DASHBOARD_DATA.bioblitzes];
+      const tbody = document.getElementById("comparisonTableBody");
+      tbody.innerHTML = rows.map(r => {
+        const activeClass = r.id === currentViewId ? "selectable-row active-row" : "selectable-row";
+        const badgeClass = r.status.includes("Simulated") || r.status.includes("Uploaded") ? "pill sim" : (r.id === "ALL" ? "pill" : "pill done");
+        return `
+          <tr class="${activeClass}" onclick="selectView('${r.id}', true)">
+            <td><strong>${r.short_name}</strong></td>
+            <td><span class="${badgeClass}">${r.status}</span> · ${r.date_display}</td>
+            <td>${r.host}</td>
+            <td class="num"><strong>${fmt(r.metrics.specimens_collected)}</strong></td>
+            <td class="num">${fmt(r.metrics.unique_phyla)}</td>
+            <td class="num">${fmt(r.metrics.unique_families)}</td>
+            <td class="num">${fmt(r.metrics.unique_genera)}</td>
+            <td class="num"><strong>${fmt(r.metrics.unique_species)}</strong></td>
+            <td class="num">${r.metrics.species_id_rate_pct}%</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Live 2027 Meeting Demo: Simulate adding Bodega Marine Lab 2027 repository
+    function toggleSimulate2027() {
+      const btn = document.getElementById("sim2027Btn");
+      const badge = document.getElementById("simStatusBadge");
+      if (sim2027Active) {
+        DASHBOARD_DATA = JSON.parse(JSON.stringify(BASE_DATA));
+        sim2027Active = false;
+        currentViewId = "ALL";
+        btn.textContent = "+ Simulate 2027 Bioblitz (Bodega Bay)";
+        badge.style.display = "none";
+      } else {
+        DASHBOARD_DATA = JSON.parse(JSON.stringify(BASE_DATA));
+        const bodegaDemo = {
+          "id": "CABB",
+          "short_name": "Bodega Bay (CABB · 2027 Demo)",
+          "name": "Bodega Marine Lab Bioblitz (2027 Demo)",
+          "date_display": "July 2027 (Simulated Repo)",
+          "status": "Simulated 2027",
+          "host": "UC Davis Bodega Marine Laboratory",
+          "region": "Sonoma Coast & Bodega Head, CA",
+          "lat": 38.3183,
+          "lon": -123.0716,
+          "circle_diameter_km": 50,
+          "circle_radius_m": 25000,
+          "color": "#ea580c",
+          "metrics": {
+            "specimens_collected": 1840,
+            "determined_specimens": 1765,
+            "unique_species": 412,
+            "unique_binomial_species": 411,
+            "unique_genera": 358,
+            "unique_families": 244,
+            "unique_phyla": 19,
+            "species_id_rate_pct": 64.2
+          },
+          "phylum_breakdown": [
+            {"phylum": "Mollusca", "specimens": 520},
+            {"phylum": "Arthropoda", "specimens": 465},
+            {"phylum": "Annelida", "specimens": 240},
+            {"phylum": "Rhodophyta", "specimens": 145},
+            {"phylum": "Cnidaria", "specimens": 95},
+            {"phylum": "Chordata", "specimens": 88},
+            {"phylum": "Echinodermata", "specimens": 72},
+            {"phylum": "Porifera", "specimens": 58},
+            {"phylum": "Bryozoa", "specimens": 42},
+            {"phylum": "Nemertea", "specimens": 40}
+          ],
+          "rank_breakdown": [
+            {"rank": "Species", "count": 1181},
+            {"rank": "Genus", "count": 374},
+            {"rank": "Family", "count": 140},
+            {"rank": "Higher", "count": 70},
+            {"rank": "Undetermined", "count": 75}
+          ]
+        };
+        DASHBOARD_DATA.bioblitzes.push(bodegaDemo);
+        DASHBOARD_DATA.completed_bioblitz_count = DASHBOARD_DATA.bioblitzes.length;
+        DASHBOARD_DATA.combined.name = `All Completed Bioblitzes Combined (${DASHBOARD_DATA.completed_bioblitz_count} Events)`;
+        DASHBOARD_DATA.combined.metrics.specimens_collected += 1840;
+        DASHBOARD_DATA.combined.metrics.determined_specimens += 1765;
+        DASHBOARD_DATA.combined.metrics.unique_species = 1284; // Deduplicated example union
+        DASHBOARD_DATA.combined.metrics.unique_genera = 1142;
+        DASHBOARD_DATA.combined.metrics.unique_families = 641;
+        DASHBOARD_DATA.combined.metrics.unique_phyla = 29;
+        sim2027Active = true;
+        btn.textContent = "Reset to Official 2026 Data";
+        badge.style.display = "inline-block";
+      }
+      populateDropdown();
+      renderAll();
+      fitAllMapSites();
+    }
+
+    // In-browser CSV parser for quick live testing of similarly formatted 2027 Specimen Data CSVs
+    function handleCsvUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const lat = parseFloat(prompt("Enter Latitude for new 2027 Bioblitz center (e.g., 34.4080 for Santa Barbara):", "34.4080")) || 34.4080;
+      const lon = parseFloat(prompt("Enter Longitude for new 2027 Bioblitz center (e.g., -119.8435 for Santa Barbara):", "-119.8435")) || -119.8435;
+      const siteName = prompt("Enter Bioblitz Display Name:", file.name.replace(/\.csv$/i, "")) || "Uploaded 2027 Bioblitz";
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const lines = e.target.result.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length < 2) return;
+        const headers = lines[0].split(",").map(h => h.replace(/^"|"$/g, "").trim().toLowerCase());
+        const idxPhylum = headers.findIndex(h => h === "phylum");
+        const idxFamily = headers.findIndex(h => h === "family");
+        const idxGenus = headers.findIndex(h => h === "genus");
+        const idxRank = headers.findIndex(h => h === "rank");
+        const idxSci = headers.findIndex(h => h.includes("scientific name"));
+
+        const phylaMap = {};
+        const famSet = new Set(), genSet = new Set(), spSet = new Set();
+        let spCount = 0;
+
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(",").map(c => c.replace(/^"|"$/g, "").trim());
+          const phy = idxPhylum >= 0 ? cols[idxPhylum] : "";
+          const fam = idxFamily >= 0 ? cols[idxFamily] : "";
+          const gen = idxGenus >= 0 ? cols[idxGenus] : "";
+          const rnk = idxRank >= 0 ? cols[idxRank] : "";
+          const sci = idxSci >= 0 ? cols[idxSci] : "";
+          if (phy) phylaMap[phy] = (phylaMap[phy] || 0) + 1;
+          if (fam) famSet.add(fam);
+          if (gen) genSet.add(gen);
+          if (rnk.toLowerCase() === "species" && sci) { spSet.add(sci); spCount++; }
+        }
+
+        const totalRows = lines.length - 1;
+        const phyBreak = Object.entries(phylaMap)
+          .map(([phylum, specimens]) => ({ phylum, specimens }))
+          .sort((a, b) => b.specimens - a.specimens);
+
+        const newId = "CA27-" + (DASHBOARD_DATA.bioblitzes.length + 1);
+        DASHBOARD_DATA.bioblitzes.push({
+          id: newId,
+          short_name: `${siteName} (${newId})`,
+          name: siteName,
+          date_display: "2027 Uploaded CSV",
+          status: "Uploaded 2027",
+          host: "Uploaded Meeting Dataset",
+          region: `${lat.toFixed(3)}° N, ${lon.toFixed(3)}° W`,
+          lat, lon,
+          circle_diameter_km: 50,
+          circle_radius_m: 25000,
+          color: "#7c3aed",
+          metrics: {
+            specimens_collected: totalRows,
+            determined_specimens: Object.values(phylaMap).reduce((a, b) => a + b, 0),
+            unique_species: spSet.size,
+            unique_genera: genSet.size,
+            unique_families: famSet.size,
+            unique_phyla: Object.keys(phylaMap).length,
+            species_id_rate_pct: ((100 * spCount) / Math.max(totalRows, 1)).toFixed(1)
+          },
+          phylum_breakdown: phyBreak,
+          rank_breakdown: [
+            { rank: "Species", count: spCount },
+            { rank: "Higher", count: Math.max(totalRows - spCount, 0) }
+          ]
+        });
+        DASHBOARD_DATA.completed_bioblitz_count = DASHBOARD_DATA.bioblitzes.length;
+        DASHBOARD_DATA.combined.metrics.specimens_collected += totalRows;
+        populateDropdown();
+        selectView(newId, true);
+      };
+      reader.readAsText(file);
+    }
+
+    window.addEventListener("DOMContentLoaded", initDashboard);
+  </script>
+</body>
+</html>

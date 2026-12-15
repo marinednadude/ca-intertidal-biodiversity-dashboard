@@ -195,6 +195,43 @@ def clean_str_series(s: pd.Series) -> pd.Series:
     return cleaned[(cleaned != "") & (cleaned.str.lower() != "nan")]
 
 
+
+def build_compact_taxonomy_tree(norm: pd.DataFrame) -> List[Any]:
+    """Build nested Phylum -> Family -> Genus -> Species compact tree for dashboard drill-down."""
+    w = pd.DataFrame({
+        "p": norm["phylum"].fillna("").astype(str).str.strip().replace("nan", ""),
+        "f": norm["family"].fillna("").astype(str).str.strip().replace("nan", ""),
+        "g": norm["genus"].fillna("").astype(str).str.strip().replace("nan", ""),
+        "r": norm["rank"].fillna("").astype(str).str.strip().str.lower(),
+        "s": norm["scientific_name"].fillna("").astype(str).str.strip().replace("nan", ""),
+    })
+    w["is_sp"] = (w["r"] == "species") & (w["s"] != "")
+    tree: List[Any] = []
+    for phy, pgrp in w[w["p"] != ""].groupby("p"):
+        fam_list: List[Any] = []
+        for fam, fgrp in pgrp[pgrp["f"] != ""].groupby("f"):
+            gen_list: List[Any] = []
+            for gen, ggrp in fgrp[fgrp["g"] != ""].groupby("g"):
+                sp_list = [[sp, int(len(sgrp))] for sp, sgrp in ggrp[ggrp["is_sp"]].groupby("s")]
+                sp_list.sort(key=lambda x: (-x[1], x[0]))
+                gen_list.append([str(gen), int(len(ggrp)), sp_list])
+            gen_list.sort(key=lambda x: (-x[1], x[0]))
+            fam_list.append([str(fam), 1, int(len(fgrp)), gen_list])
+        incertae = pgrp[(pgrp["f"] == "") & (pgrp["g"] != "")]
+        if len(incertae) > 0:
+            gen_list = []
+            for gen, ggrp in incertae.groupby("g"):
+                sp_list = [[sp, int(len(sgrp))] for sp, sgrp in ggrp[ggrp["is_sp"]].groupby("s")]
+                sp_list.sort(key=lambda x: (-x[1], x[0]))
+                gen_list.append([str(gen), int(len(ggrp)), sp_list])
+            gen_list.sort(key=lambda x: (-x[1], x[0]))
+            fam_list.append([f"{phy} (Family incertae sedis)", 0, int(len(incertae)), gen_list])
+        fam_list.sort(key=lambda x: (-x[1], -x[2], x[0]))
+        tree.append([str(phy), int(len(pgrp)), fam_list])
+    tree.sort(key=lambda x: (-x[1], x[0]))
+    return tree
+
+
 def summarize_dataset(norm: pd.DataFrame, meta: Dict[str, Any], include_taxa_sets: bool = True) -> Dict[str, Any]:
     """Compute taxonomic richness, specimen counts, phylum distribution, and top taxa."""
     total_specimens = int(len(norm))
@@ -327,6 +364,7 @@ def summarize_dataset(norm: pd.DataFrame, meta: Dict[str, Any], include_taxa_set
     record["rank_breakdown"] = rank_breakdown
     record["top_families"] = top_families
     record["top_species"] = top_species
+    record["taxonomy_tree"] = build_compact_taxonomy_tree(norm)
 
     if include_taxa_sets:
         record["taxa_sets"] = {
